@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Service identity -->
+    <key>Label</key>
+    <string>com.locallmq.server</string>
+
+    <!-- Command to run -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>__PYTHON__</string>
+        <string>-m</string>
+        <string>uvicorn</string>
+        <string>locallmq.main:app</string>
+        <string>--host</string>
+        <string>0.0.0.0</string>
+        <string>--port</string>
+        <string>8000</string>
+        <string>--workers</string>
+        <string>1</string>
+    </array>
+
+    <!-- Working directory -->
+    <key>WorkingDirectory</key>
+    <string>__WORKDIR__</string>
+
+    <!-- Environment variables -->
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/local/bin:/usr/bin:/bin:__HOME__/Library/Python/3.9/bin</string>
+        <key>PYTHONPATH</key>
+        <string>__WORKDIR__/src</string>
+    </dict>
+
+    <!-- Logging -->
+    <key>StandardOutPath</key>
+    <string>__LOGDIR__/stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>__LOGDIR__/stderr.log</string>
+
+    <!-- Auto-restart on crash (max 3 retries in 60 seconds) -->
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+
+    <!-- Throttle restarts (wait 10s between crashes) -->
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+
+    <!-- Don't start on boot — start on login -->
+    <key>RunAtLoad</key>
+    <true/>
+
+    <!-- Resource limits -->
+    <key>ProcessType</key>
+    <string>Standard</string>
+
+    <!-- Nice value (lower priority than UI) -->
+    <key>Nice</key>
+    <integer>5</integer>
+</dict>
+</plist>

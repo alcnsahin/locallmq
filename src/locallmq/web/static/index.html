@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LocalLMQ — Monitor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #08090d;
+            --bg-secondary: #0f1117;
+            --bg-card: #13151c;
+            --bg-card-hover: #181b24;
+            --border: #1e2130;
+            --border-subtle: #161825;
+            --text-primary: #e8eaf0;
+            --text-secondary: #8b8fa7;
+            --text-tertiary: #5a5e73;
+            --accent-blue: #3b82f6;
+            --accent-blue-dim: rgba(59, 130, 246, 0.12);
+            --accent-green: #22c55e;
+            --accent-green-dim: rgba(34, 197, 94, 0.12);
+            --accent-amber: #f59e0b;
+            --accent-amber-dim: rgba(245, 158, 11, 0.12);
+            --accent-red: #ef4444;
+            --accent-red-dim: rgba(239, 68, 68, 0.12);
+            --accent-purple: #a855f7;
+            --accent-purple-dim: rgba(168, 85, 247, 0.12);
+            --accent-cyan: #06b6d4;
+            --accent-cyan-dim: rgba(6, 182, 212, 0.12);
+            --radius: 12px;
+            --radius-sm: 8px;
+            --shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ---- Header ---- */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 32px;
+            border-bottom: 1px solid var(--border-subtle);
+            background: linear-gradient(180deg, rgba(15, 17, 23, 0.8), transparent);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 700;
+            color: #fff;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.25);
+        }
+
+        .header-title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .header-title span {
+            color: var(--text-tertiary);
+            font-weight: 500;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+        }
+
+        .status-badge.healthy {
+            background: var(--accent-green-dim);
+            color: var(--accent-green);
+            border: 1px solid rgba(34, 197, 94, 0.2);
+        }
+
+        .status-badge.degraded {
+            background: var(--accent-amber-dim);
+            color: var(--accent-amber);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+
+        .status-badge.unhealthy {
+            background: var(--accent-red-dim);
+            color: var(--accent-red);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse-dot 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .refresh-label {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ---- Layout ---- */
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 24px 32px;
+        }
+
+        /* ---- Metric Cards ---- */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .metric-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--card-accent, var(--accent-blue));
+            opacity: 0.6;
+            transition: opacity 0.2s ease;
+        }
+
+        .metric-card:hover {
+            border-color: var(--border);
+            background: var(--bg-card-hover);
+        }
+
+        .metric-card:hover::before {
+            opacity: 1;
+        }
+
+        .metric-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-tertiary);
+            margin-bottom: 10px;
+        }
+
+        .metric-value {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            font-family: 'JetBrains Mono', monospace;
+            line-height: 1;
+        }
+
+        .metric-sub {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 6px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ---- Progress Bar ---- */
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 3px;
+            margin-top: 12px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.6s ease, background 0.3s ease;
+        }
+
+        /* ---- Section Titles ---- */
+        .section-title {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-tertiary);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-title .count {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 2px 8px;
+            border-radius: 100px;
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-secondary);
+        }
+
+        /* ---- Two Column Layout ---- */
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 900px) {
+            .two-col {
+                grid-template-columns: 1fr;
+            }
+            .container {
+                padding: 16px;
+            }
+            .header {
+                padding: 16px;
+            }
+        }
+
+        /* ---- Ollama Card ---- */
+        .info-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .info-row:last-child {
+            border-bottom: none;
+        }
+
+        .info-key {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .info-val {
+            font-size: 13px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-primary);
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 100px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .tag.green {
+            background: var(--accent-green-dim);
+            color: var(--accent-green);
+        }
+
+        .tag.red {
+            background: var(--accent-red-dim);
+            color: var(--accent-red);
+        }
+
+        .tag.amber {
+            background: var(--accent-amber-dim);
+            color: var(--accent-amber);
+        }
+
+        .tag.blue {
+            background: var(--accent-blue-dim);
+            color: var(--accent-blue);
+        }
+
+        .tag.purple {
+            background: var(--accent-purple-dim);
+            color: var(--accent-purple);
+        }
+
+        /* ---- Queue Stats ---- */
+        .queue-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .queue-stat {
+            text-align: center;
+            padding: 14px 8px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .queue-stat-val {
+            font-size: 22px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: -0.02em;
+        }
+
+        .queue-stat-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-tertiary);
+            margin-top: 4px;
+        }
+
+        /* ---- Job Table ---- */
+        .jobs-table-wrap {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead th {
+            text-align: left;
+            padding: 12px 16px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-tertiary);
+            border-bottom: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.01);
+        }
+
+        tbody td {
+            padding: 10px 16px;
+            font-size: 13px;
+            border-bottom: 1px solid var(--border-subtle);
+            vertical-align: middle;
+        }
+
+        tbody tr {
+            transition: background 0.15s ease;
+        }
+
+        tbody tr:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .job-id {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--accent-blue);
+        }
+
+        .model-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+        }
+
+        .time-ago {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .token-count {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .duration {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--accent-cyan);
+        }
+
+        .error-text {
+            font-size: 11px;
+            color: var(--accent-red);
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 48px 16px;
+            color: var(--text-tertiary);
+        }
+
+        .empty-state-icon {
+            font-size: 32px;
+            margin-bottom: 12px;
+            opacity: 0.4;
+        }
+
+        /* ---- Animations ---- */
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-in {
+            animation: fade-in 0.4s ease both;
+        }
+
+        .animate-in:nth-child(2) { animation-delay: 0.05s; }
+        .animate-in:nth-child(3) { animation-delay: 0.1s; }
+        .animate-in:nth-child(4) { animation-delay: 0.15s; }
+        .animate-in:nth-child(5) { animation-delay: 0.2s; }
+        .animate-in:nth-child(6) { animation-delay: 0.25s; }
+
+        /* Processing animation */
+        @keyframes processing-pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.3); }
+            50% { box-shadow: 0 0 0 4px rgba(59, 130, 246, 0); }
+        }
+
+        .metric-card.processing {
+            animation: processing-pulse 2s ease-in-out infinite;
+        }
+
+        /* Skeleton loading */
+        .skeleton {
+            background: linear-gradient(90deg, var(--bg-card) 25%, var(--bg-card-hover) 50%, var(--bg-card) 75%);
+            background-size: 200% 100%;
+            animation: skeleton-wave 1.5s ease infinite;
+            border-radius: var(--radius-sm);
+        }
+
+        @keyframes skeleton-wave {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-left">
+            <div class="logo">Q</div>
+            <div>
+                <div class="header-title">LocalLMQ <span>Monitor</span></div>
+            </div>
+        </div>
+        <div class="header-right">
+            <span class="refresh-label" id="refreshLabel">updating...</span>
+            <div class="status-badge healthy" id="statusBadge">
+                <div class="status-dot"></div>
+                <span id="statusText">Healthy</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- System Metrics -->
+        <div class="metrics-grid" id="metricsGrid">
+            <div class="metric-card animate-in" style="--card-accent: var(--accent-blue)">
+                <div class="metric-label">Memory Usage</div>
+                <div class="metric-value" id="memPercent">—</div>
+                <div class="metric-sub" id="memDetail">loading...</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="memBar" style="width: 0%; background: var(--accent-blue);"></div>
+                </div>
+            </div>
+
+            <div class="metric-card animate-in" style="--card-accent: var(--accent-cyan)">
+                <div class="metric-label">CPU Load</div>
+                <div class="metric-value" id="cpuPercent">—</div>
+                <div class="metric-sub" id="cpuDetail">loading...</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="cpuBar" style="width: 0%; background: var(--accent-cyan);"></div>
+                </div>
+            </div>
+
+            <div class="metric-card animate-in" style="--card-accent: var(--accent-green)">
+                <div class="metric-label">Thermal State</div>
+                <div class="metric-value" id="thermalState">—</div>
+                <div class="metric-sub" id="thermalDetail">loading...</div>
+            </div>
+
+            <div class="metric-card animate-in" style="--card-accent: var(--accent-purple)">
+                <div class="metric-label">Queue Depth</div>
+                <div class="metric-value" id="queueDepth">—</div>
+                <div class="metric-sub" id="queueDetail">loading...</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="queueBar" style="width: 0%; background: var(--accent-purple);"></div>
+                </div>
+            </div>
+
+            <div class="metric-card animate-in" style="--card-accent: var(--accent-green)">
+                <div class="metric-label">Processed</div>
+                <div class="metric-value" id="totalProcessed">—</div>
+                <div class="metric-sub" id="processedDetail">total completed</div>
+            </div>
+
+            <div class="metric-card animate-in" style="--card-accent: var(--accent-red)">
+                <div class="metric-label">Rejected (429)</div>
+                <div class="metric-value" id="totalRejected">—</div>
+                <div class="metric-sub" id="rejectedDetail">cloud fallbacks</div>
+            </div>
+        </div>
+
+        <!-- Two Column: Ollama + Queue Stats -->
+        <div class="two-col">
+            <div>
+                <div class="section-title">Ollama Backend</div>
+                <div class="info-card">
+                    <div class="info-row">
+                        <span class="info-key">Status</span>
+                        <span id="ollamaStatus"><span class="tag green">● Connected</span></span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-key">URL</span>
+                        <span class="info-val" id="ollamaUrl">—</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-key">Default Model</span>
+                        <span class="info-val" id="ollamaModel">—</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-key">Accept Work</span>
+                        <span id="canAcceptWork"><span class="tag green">Yes</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="section-title">Job Statistics</div>
+                <div class="info-card">
+                    <div class="queue-stats" id="queueStats">
+                        <div class="queue-stat">
+                            <div class="queue-stat-val" style="color: var(--accent-amber)" id="statPending">0</div>
+                            <div class="queue-stat-label">Pending</div>
+                        </div>
+                        <div class="queue-stat">
+                            <div class="queue-stat-val" style="color: var(--accent-blue)" id="statProcessing">0</div>
+                            <div class="queue-stat-label">Processing</div>
+                        </div>
+                        <div class="queue-stat">
+                            <div class="queue-stat-val" style="color: var(--accent-green)" id="statCompleted">0</div>
+                            <div class="queue-stat-label">Completed</div>
+                        </div>
+                        <div class="queue-stat">
+                            <div class="queue-stat-val" style="color: var(--accent-red)" id="statFailed">0</div>
+                            <div class="queue-stat-label">Failed</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Jobs -->
+        <div class="section-title">
+            Recent Jobs
+            <span class="count" id="jobCount">0</span>
+        </div>
+        <div class="jobs-table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Job ID</th>
+                        <th>Status</th>
+                        <th>Model</th>
+                        <th>Mode</th>
+                        <th>Tokens</th>
+                        <th>Duration</th>
+                        <th>Created</th>
+                        <th>Error</th>
+                    </tr>
+                </thead>
+                <tbody id="jobsBody">
+                    <tr>
+                        <td colspan="8">
+                            <div class="empty-state">
+                                <div class="empty-state-icon">📭</div>
+                                <div>No jobs yet. Send a request to /v1/chat/completions</div>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // --- Dashboard auto-refresh ---
+        const REFRESH_INTERVAL_MS = 2000;
+        let lastUpdate = null;
+
+        function getStatusColor(percent, type) {
+            if (type === 'memory') {
+                if (percent < 50) return 'var(--accent-green)';
+                if (percent < 70) return 'var(--accent-blue)';
+                if (percent < 85) return 'var(--accent-amber)';
+                return 'var(--accent-red)';
+            }
+            if (type === 'cpu') {
+                if (percent < 40) return 'var(--accent-cyan)';
+                if (percent < 70) return 'var(--accent-blue)';
+                if (percent < 90) return 'var(--accent-amber)';
+                return 'var(--accent-red)';
+            }
+            return 'var(--accent-blue)';
+        }
+
+        function getStatusTag(status) {
+            const map = {
+                pending:    { cls: 'amber',  icon: '◷' },
+                processing: { cls: 'blue',   icon: '⟳' },
+                completed:  { cls: 'green',  icon: '✓' },
+                failed:     { cls: 'red',    icon: '✕' },
+                cancelled:  { cls: 'purple', icon: '⊘' },
+            };
+            const s = map[status] || { cls: 'blue', icon: '?' };
+            return `<span class="tag ${s.cls}">${s.icon} ${status}</span>`;
+        }
+
+        function timeAgo(isoStr) {
+            if (!isoStr) return '—';
+            const diff = (Date.now() - new Date(isoStr).getTime()) / 1000;
+            if (diff < 5) return 'just now';
+            if (diff < 60) return `${Math.floor(diff)}s ago`;
+            if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+            if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+            return `${Math.floor(diff / 86400)}d ago`;
+        }
+
+        function updateDashboard(data) {
+            const sys = data.system;
+            const q = data.queue;
+            const oll = data.ollama;
+            const jobs = data.jobs;
+
+            // --- System status badge ---
+            const badge = document.getElementById('statusBadge');
+            const statusText = document.getElementById('statusText');
+            badge.className = 'status-badge';
+
+            if (!oll.connected) {
+                badge.classList.add('unhealthy');
+                statusText.textContent = 'Unhealthy';
+            } else if (!sys.can_accept_work) {
+                badge.classList.add('degraded');
+                statusText.textContent = 'Degraded';
+            } else {
+                badge.classList.add('healthy');
+                statusText.textContent = 'Healthy';
+            }
+
+            // --- Memory ---
+            const memPct = sys.memory_percent;
+            document.getElementById('memPercent').textContent = `${memPct}%`;
+            document.getElementById('memDetail').textContent =
+                `${sys.memory_used_gb} / ${sys.memory_total_gb} GB`;
+            const memBar = document.getElementById('memBar');
+            memBar.style.width = `${memPct}%`;
+            memBar.style.background = getStatusColor(memPct, 'memory');
+
+            // --- CPU ---
+            const cpuPct = sys.cpu_percent;
+            document.getElementById('cpuPercent').textContent = `${cpuPct}%`;
+            document.getElementById('cpuDetail').textContent = `${sys.cpu_count} cores`;
+            const cpuBar = document.getElementById('cpuBar');
+            cpuBar.style.width = `${Math.min(cpuPct, 100)}%`;
+            cpuBar.style.background = getStatusColor(cpuPct, 'cpu');
+
+            // --- Thermal ---
+            const thermalEl = document.getElementById('thermalState');
+            const thermalDetail = document.getElementById('thermalDetail');
+            const thermalMap = {
+                nominal:  { text: '✓ OK', color: 'var(--accent-green)', detail: 'No throttling' },
+                moderate: { text: '~ Warm', color: 'var(--accent-amber)', detail: 'Minor throttling' },
+                heavy:    { text: '▲ Hot', color: 'var(--accent-red)', detail: 'Significant throttling' },
+                critical: { text: '▲▲ Critical', color: 'var(--accent-red)', detail: 'Max throttling' },
+                unknown:  { text: '? N/A', color: 'var(--text-tertiary)', detail: 'Unable to read' },
+            };
+            const thermal = thermalMap[sys.thermal_state] || thermalMap.unknown;
+            thermalEl.textContent = thermal.text;
+            thermalEl.style.color = thermal.color;
+            thermalDetail.textContent = thermal.detail;
+
+            // --- Queue depth ---
+            const maxQ = q.max_queue_size || 5;
+            const depth = q.queue_depth || 0;
+            document.getElementById('queueDepth').textContent = `${depth}/${maxQ}`;
+            document.getElementById('queueDetail').textContent =
+                depth === 0 ? 'idle' : `${depth} waiting`;
+            const queueBar = document.getElementById('queueBar');
+            queueBar.style.width = `${(depth / maxQ) * 100}%`;
+            if (depth >= maxQ) {
+                queueBar.style.background = 'var(--accent-red)';
+            } else if (depth >= maxQ * 0.6) {
+                queueBar.style.background = 'var(--accent-amber)';
+            } else {
+                queueBar.style.background = 'var(--accent-purple)';
+            }
+
+            // --- Processing animation ---
+            const depthCard = document.getElementById('queueDepth').closest('.metric-card');
+            if (q.active_jobs > 0) {
+                depthCard.classList.add('processing');
+            } else {
+                depthCard.classList.remove('processing');
+            }
+
+            // --- Counters ---
+            document.getElementById('totalProcessed').textContent = q.completed || 0;
+            document.getElementById('totalRejected').textContent = q.total_rejected || 0;
+
+            // --- Ollama info ---
+            const ollamaStatusEl = document.getElementById('ollamaStatus');
+            ollamaStatusEl.innerHTML = oll.connected
+                ? '<span class="tag green">● Connected</span>'
+                : '<span class="tag red">● Disconnected</span>';
+            document.getElementById('ollamaUrl').textContent = oll.url || '—';
+            document.getElementById('ollamaModel').textContent = oll.default_model || '—';
+
+            const canWork = document.getElementById('canAcceptWork');
+            canWork.innerHTML = sys.can_accept_work
+                ? '<span class="tag green">✓ Yes</span>'
+                : '<span class="tag red">✕ No</span>';
+
+            // --- Queue stats ---
+            document.getElementById('statPending').textContent = q.pending || 0;
+            document.getElementById('statProcessing').textContent = q.processing || 0;
+            document.getElementById('statCompleted').textContent = q.completed || 0;
+            document.getElementById('statFailed').textContent = q.failed || 0;
+
+            // --- Jobs table ---
+            const tbody = document.getElementById('jobsBody');
+            document.getElementById('jobCount').textContent = jobs.length;
+
+            if (jobs.length === 0) {
+                tbody.innerHTML = `
+                    <tr><td colspan="8">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📭</div>
+                            <div>No jobs yet. Send a request to /v1/chat/completions</div>
+                        </div>
+                    </td></tr>`;
+            } else {
+                tbody.innerHTML = jobs.map(j => `
+                    <tr>
+                        <td><span class="job-id">${j.id}</span></td>
+                        <td>${getStatusTag(j.status)}</td>
+                        <td><span class="model-name">${j.model}</span></td>
+                        <td>${j.stream ? '<span class="tag blue">SSE</span>' : '<span class="tag purple">Sync</span>'}</td>
+                        <td class="token-count">${j.tokens_in != null ? j.tokens_in : '—'} → ${j.tokens_out != null ? j.tokens_out : '—'}</td>
+                        <td><span class="duration">${j.duration_seconds != null ? j.duration_seconds + 's' : '—'}</span></td>
+                        <td><span class="time-ago">${timeAgo(j.created_at)}</span></td>
+                        <td>${j.error ? '<span class="error-text" title="' + j.error + '">' + j.error + '</span>' : '—'}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // --- Refresh label ---
+            lastUpdate = new Date();
+            document.getElementById('refreshLabel').textContent =
+                `updated ${lastUpdate.toLocaleTimeString()}`;
+        }
+
+        async function fetchDashboard() {
+            try {
+                const resp = await fetch('/api/dashboard');
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                updateDashboard(data);
+            } catch (err) {
+                console.error('Dashboard fetch error:', err);
+                document.getElementById('refreshLabel').textContent = 'connection error';
+                const badge = document.getElementById('statusBadge');
+                badge.className = 'status-badge unhealthy';
+                document.getElementById('statusText').textContent = 'Offline';
+            }
+        }
+
+        // Initial fetch + interval
+        fetchDashboard();
+        setInterval(fetchDashboard, REFRESH_INTERVAL_MS);
+    </script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+services:
+  # ---- LocalLMQ Gateway ----
+  locallmq:
+    build: .
+    container_name: locallmq
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - locallmq_data:/data
+    environment:
+      - LOCALLMQ_API_KEY=${LOCALLMQ_API_KEY:-change-me-to-a-secure-key}
+      - LOCALLMQ_OLLAMA_URL=http://ollama:11434
+      - LOCALLMQ_DEFAULT_MODEL=${LOCALLMQ_DEFAULT_MODEL:-qwen3:8b}
+      - LOCALLMQ_MAX_QUEUE_SIZE=${LOCALLMQ_MAX_QUEUE_SIZE:-5}
+      - LOCALLMQ_JOB_TIMEOUT=${LOCALLMQ_JOB_TIMEOUT:-300}
+      - LOCALLMQ_MEMORY_PRESSURE_THRESHOLD=${LOCALLMQ_MEMORY_PRESSURE_THRESHOLD:-80}
+    depends_on:
+      ollama:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ---- Ollama LLM Server ----
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    # GPU passthrough for Linux hosts (ignored on macOS Docker)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  locallmq_data:
+    driver: local
+  ollama_data:
+    driver: local

@@ -1,0 +1,12 @@
+# Override for macOS — connects to native Ollama running on host
+# Usage: docker compose -f docker-compose.yml -f docker-compose.mac.yml up locallmq
+services:
+  locallmq:
+    environment:
+      - LOCALLMQ_OLLAMA_URL=http://host.docker.internal:11434
+    depends_on: []  # No need for containerized Ollama
+
+  # Disable containerized Ollama on macOS (use native Ollama instead)
+  ollama:
+    profiles:
+      - disabled
